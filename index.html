@@ -1,81 +1,183 @@
-import { launchRealChrome } from "../tests/helpers/chrome-launcher.js";
-import { startTestServer } from "../tests/fixtures/test-server.js";
-import { ChromeController } from "../src/controller.js";
-import { runBenchmarkSuite } from "./runner.js";
+const products = [
+  {id:"experience-cape",name:"Experience Cape Code",price:49.99,stock:"In stock",category:"Legendary",color:"linear-gradient(135deg,#256fce 0 20%,#82cbe5 20% 36%,#b9e3ef 36% 50%,#2c78a9 50%)",description:"The first in-real-life obtainable cape since MineCon 2016. A true community milestone with a verified code and instant digital delivery."},
+  {id:"menace-cape",name:"Menace Cape Code",price:7.99,stock:"In stock",category:"Popular",color:"linear-gradient(135deg,#345b35 0 22%,#9dbb5c 22% 45%,#d8e5ac 45% 58%,#263e29 58%)",description:"Unlocked during the Minecraft Movie month of 2025. This exclusive cape is no longer obtainable, but existing codes remain redeemable."},
+  {id:"moonlight-cape",name:"Moonlight Trail Cape Code",price:74.99,stock:"5 in stock",category:"Rare",color:"linear-gradient(135deg,#13283e 0 18%,#61b7cf 18% 40%,#a8d6df 40% 58%,#1c4566 58%)",description:"From the Moonlight Trail event, first seen in Argentina and later in Chile. A calm blue event cape with a distinctive pixel trail pattern."},
+  {id:"twitch-cape",name:"Purple Heart Cape Code",price:19.99,stock:"In stock",category:"Popular",color:"linear-gradient(135deg,#4d2e70 0 25%,#8c5bd4 25% 48%,#d9a1eb 48% 65%,#3c2259 65%)",description:"A short-term Twitch and Minecraft collaboration cape from 2024. Highly recognizable and still redeemable by eligible Java players."},
+  {id:"copper-cape",name:"Copper Cape Code",price:4.99,stock:"In stock",category:"Event",color:"linear-gradient(135deg,#5a392b 0 22%,#b96d45 22% 48%,#dda27b 48% 62%,#6d422f 62%)",description:"Earned through The Copper Cape Quest. The quest has ended, but this warm copper-colored cape code can still be redeemed."},
+  {id:"tiktok-cape",name:"Follower's Cape Code",price:299.99,stock:"1 in stock",category:"Rare",color:"linear-gradient(135deg,#161b24 0 30%,#68b9c7 30% 48%,#f08dba 48% 64%,#242d3b 64%)",description:"A rare TikTok follower cape with limited remaining supply. Each code is individually checked before it is listed."},
+  {id:"home-cape",name:"Home Cape Code",price:3.99,stock:"In stock",category:"Popular",color:"linear-gradient(135deg,#5b3d2d 0 22%,#b9a168 22% 48%,#d9b77c 48% 63%,#496650 63%)",description:"A cozy Minecraft Movie month cape released in 2025. It is no longer obtainable through the original event but remains redeemable."},
+  {id:"crafter-cape",name:"Crafter Cape Code",price:1199.99,stock:"1 in stock",category:"Ultra Rare",color:"linear-gradient(135deg,#1b4c38 0 20%,#53a44d 20% 43%,#a5d276 43% 58%,#305c3a 58%)",description:"One of the newest TwitchCon Europe 2026 event capes. Extremely limited, with only a small number of verified codes remaining."},
+  {id:"builder-cape",name:"Builder Cape Code",price:2.99,stock:"In stock",category:"Event",color:"linear-gradient(135deg,#4a3a26 0 24%,#d39a4d 24% 48%,#e9ca80 48% 64%,#75542f 64%)",description:"Obtained by watching a Minecraft livestream on TikTok or Twitch around TwitchCon Europe 2026. A simple, warm builder-themed cape."},
+  {id:"aurora-cape",name:"Aurora Cape Code",price:1.99,stock:"In stock",category:"Event",color:"linear-gradient(135deg,#2a3f73 0 18%,#4e74c4 18% 38%,#73c7c1 38% 54%,#a3d6b1 54%)",description:"Earned in late 2026 by watching participating Twitch creators while they streamed Minecraft. A bright aurora-inspired original."},
+  {id:"realms-cape",name:"Realms Cape Service",price:4499.99,oldPrice:5000,stock:"2 spaces left",category:"Service",color:"linear-gradient(135deg,#363347 0 20%,#8e86ac 20% 42%,#d5cddf 42% 58%,#514d64 58%)",description:"A guided Realms Mapmaker Cape service. We help prepare an approved Minecraft map submission for Minecraft's Realms creator program."}
+];
 
-async function main() {
-  console.log("================================================================================");
-  console.log("             CHROME COMPUTER USE - VISION RUNTIME BENCHMARK HARNESS            ");
-  console.log("================================================================================\n");
+const money = n => "$" + n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+let cart = JSON.parse(localStorage.getItem("cape-cart") || "[]");
+document.queryAll=(s,root=document)=>Array.from(root.querySelectorAll(s));
+document.query=(s,root=document)=>root.querySelector(s);
+const app = document.querySelector("#app");
 
-  const server = await startTestServer(0);
-  const chrome = await launchRealChrome({ windowSize: "1280,800" });
-  const controller = new ChromeController({
-    mode: "ws-endpoint",
-    wsEndpoint: chrome.wsUrl,
+function capeHtml(p, extra=""){
+  return `<div class="pixel-cape ${extra}" style="--cape:${p.color}"></div>`;
+}
+function saveCart(){ localStorage.setItem("cape-cart",JSON.stringify(cart)); updateCartCount(); }
+function updateCartCount(){
+  const count=cart.reduce((s,i)=>s+i.qty,0), el=document.query("#cartCount");
+  if(el){el.textContent=count;el.hidden=count===0;}
+}
+function addToCart(id){
+  const item=cart.find(i=>i.id===id);
+  if(item)item.qty++;
+  else cart.push({id,qty:1});
+  saveCart();
+  toast("Added to your cart");
+}
+function toast(text){
+  const el=document.querySelector("#toast");el.textContent=text;el.classList.add("show");
+  clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove("show"),1800);
+}
+function headerLinks(){
+  document.querySelectorAll("[data-link]").forEach(a=>a.onclick=e=>{
+    e.preventDefault();navigate(a.getAttribute("href"));
   });
+  document.querySelector("#menuButton").onclick=()=>document.querySelector("#mobileNav").classList.toggle("open");
+}
+function navigate(path){
+  history.pushState({}, "", path);document.querySelector("#mobileNav").classList.remove("open");render();
+  window.scrollTo({top:0,behavior:"instant"});
+}
+window.addEventListener("popstate",render);
 
-  try {
-    await controller.connect();
-    console.log(`Connected to Chrome at ${chrome.wsUrl}`);
-    console.log(`Running 10 benchmark tasks (Mode A: Full Native vs Mode B: Adaptive Overview)...\n`);
-
-    const report = await runBenchmarkSuite(controller, server.url);
-
-    console.log("--------------------------------------------------------------------------------");
-    console.log("TASK-BY-TASK COMPARISON:");
-    console.log("--------------------------------------------------------------------------------");
-    console.log(
-      "Task".padEnd(38) +
-      "Native (KB)".padEnd(14) +
-      "Adaptive (KB)".padEnd(16) +
-      "Byte Sav.".padEnd(12) +
-      "Pixel Sav."
-    );
-    console.log("-".repeat(80));
-
-    for (const t of report.tasks) {
-      const natKb = (t.native.imageBytes / 1024).toFixed(1);
-      const adaptKb = (t.adaptive.imageBytes / 1024).toFixed(1);
-      const byteSav = `${t.byteReductionPercent}%`;
-      const pixSav = `${t.pixelReductionPercent}%`;
-
-      console.log(
-        t.taskName.padEnd(38) +
-        natKb.padEnd(14) +
-        adaptKb.padEnd(16) +
-        byteSav.padEnd(12) +
-        pixSav
-      );
-    }
-
-    console.log("-".repeat(80));
-    console.log("\n================================================================================");
-    console.log("SUMMARY REPORT:");
-    console.log("================================================================================");
-    console.log(`Total Tasks Executed: ${report.summary.totalTasks}`);
-    console.log(`All Tasks Succeeded: ${report.summary.allSucceeded ? "✓ YES" : "✗ NO"}`);
-    console.log(
-      `Total Image Bytes Sent: ${(report.summary.totalNativeBytes / 1024).toFixed(1)} KB (Native) vs ${(report.summary.totalAdaptiveBytes / 1024).toFixed(1)} KB (Adaptive)`
-    );
-    console.log(`Overall Image Byte Reduction: ${report.summary.overallByteReductionPercent}%`);
-    console.log(
-      `Total Pixels Sent: ${report.summary.totalNativePixels.toLocaleString()} px (Native) vs ${report.summary.totalAdaptivePixels.toLocaleString()} px (Adaptive)`
-    );
-    console.log(`Overall Pixel Volume Reduction: ${report.summary.overallPixelReductionPercent}%`);
-    console.log("================================================================================\n");
-
-    // Output Machine-Readable JSON
-    console.log("MACHINE-READABLE JSON OUTPUT:");
-    console.log(JSON.stringify(report, null, 2));
-  } finally {
-    await controller.disconnect();
-    await chrome.close();
-    await server.close();
-  }
+function renderFooter(){
+  document.querySelector("#footer").innerHTML=`<div class="footer-inner"><div class="footer-grid">
+    <div class="footer-brand"><a class="brand" href="/" data-link>MC <span>CAPES</span></a><p>The safest way to buy your Minecraft capes.</p></div>
+    <div class="footer-col"><h4>Shop</h4><a href="/" data-link>Home</a><a href="/shop" data-link>Shop</a><a href="/reviews" data-link>Reviews</a></div>
+    <div class="footer-col"><h4>Company</h4><a href="/faq" data-link>FAQ</a><a href="/trust" data-link>Trust Center</a><a href="/privacy" data-link>Privacy Policy</a><a href="/terms" data-link>Terms of Service</a><a href="/refunds" data-link>Refund Policy</a></div>
+    <div class="footer-col"><h4>Contact</h4><a href="/about" data-link>About Us</a><a href="/contact" data-link>Contact</a><a href="mailto:support@example.com">Email Support</a></div>
+  </div><div class="copyright"><span>© 2026 Original demo storefront. Not affiliated with Mojang or Microsoft.</span><span>MC CAPES DEMO</span></div></div>`;
 }
 
-main().catch((err) => {
-  console.error("Benchmark failed:", err);
-  process.exit(1);
-});
+function productCard(p){
+  return `<article class="product-card">${p.category==="Ultra Rare"||p.oldPrice?`<span class="badge">${p.category==="Ultra Rare"?"ULTRA RARE":"LAST SPACE"}</span>`:""}
+    <a href="/shop/${p.id}" data-link><div class="cape-stage ${p.category==="Rare"?"alt":""}">${capeHtml(p)}</div></a>
+    <div class="card-body"><span class="stock ${p.stock.includes("left")||p.stock.includes("1 in")?"low":""}">${p.stock}</span>
+      <a href="/shop/${p.id}" data-link><h3>${p.name}</h3></a><div class="card-bottom"><div class="price">${money(p.price)}${p.oldPrice?`<s>${money(p.oldPrice)}</s>`:""}</div>
+      <button class="add-button" data-add="${p.id}" type="button"><span>🛒</span> Add to Cart</button></div></div></article>`;
+}
+
+function home(){
+  app.innerHTML=`<section class="hero"><div class="hero-copy"><h1>Exclusive<br><span>Minecraft Capes</span></h1>
+    <p>Discover rare, event-exclusive, and verified Minecraft cape codes from a trusted digital marketplace.</p>
+    <div class="hero-actions"><a class="primary-button" href="/shop" data-link>Browse Capes</a><a class="secondary-button" href="/about" data-link>Learn More</a></div></div>
+    <div class="hero-art">${capeHtml(products[2])}</div></section>
+    <section class="trust-strip"><div class="trust-strip-inner"><div class="trust-item"><strong>Verified Codes</strong><span>Every item is checked</span></div><div class="trust-item"><strong>Instant Delivery</strong><span>Digital order processing</span></div><div class="trust-item"><strong>Community Trusted</strong><span>Built for Minecraft players</span></div></div></section>
+    <section class="feature-section container"><h2>Popular Capes</h2><div class="product-grid">${products.slice(0,6).map(productCard).join("")}</div></section>
+    <section class="feature-section" style="background:#f7f8f8"><div class="container"><h2>What Players Say</h2><div class="reviews-preview">
+      ${["Delivery was quick and the code worked without any trouble.","Great selection and the cape looked exactly as shown.","The ordering process was clear and support was helpful."].map((t,i)=>`<div class="review-card"><div class="stars">★★★★★</div><p>${t}</p><strong>${["Alex M.","JadeR","BlockPilot"][i]}</strong></div>`).join("")}
+    </div></div></section>`;
+}
+
+function shop(){
+  app.innerHTML=`<header class="page-head"><h1>Our Products</h1><p>Redeemable cape codes with instant email delivery from a trusted source.</p></header>
+  <section class="container"><div class="shop-filter"><div class="filter-row" id="filters">
+    <button class="filter-button active" data-filter="all">No Filter</button><button class="filter-button" data-filter="high">Price: High to Low</button><button class="filter-button" data-filter="stock">In Stock</button><button class="filter-button" data-filter="sale">On Sale</button></div>
+    <div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="search" type="search" placeholder="Search products by name" aria-label="Search products"></div></div>
+  <div class="product-grid" id="productGrid"></div></section>`;
+  let filter="all";
+  const renderGrid=()=>{
+    const q=document.querySelector("#search").value.toLowerCase();
+    let list=products.filter(p=>p.name.toLowerCase().includes(q));
+    if(filter==="stock") list=list.filter(p=>p.stock.includes("stock")||p.stock.includes("spaces")||p.stock.includes("left"));
+    if(filter==="sale") list=list.filter(p=>p.oldPrice);
+    if(filter==="high") list=[...list].sort((a,b)=>b.price-a.price);
+    document.querySelector("#productGrid").innerHTML=list.length?list.map(productCard).join(""):`<div class="empty" style="grid-column:1/-1"><h2>No products found</h2></div>`;
+  };
+  document.querySelector("#search").oninput=renderGrid;
+  document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-filter]").forEach(x=>x.classList.remove("active"));b.classList.add("active");filter=b.dataset.filter;if(filter==="high")renderGrid();else renderGrid();});
+  renderGrid();
+}
+
+function detail(id){
+  const p=products.find(x=>x.id===id)||products[0];
+  app.innerHTML=`<section class="detail"><div class="detail-image">${capeHtml(p)}</div><div class="detail-info"><span class="stock ${p.stock.includes("1 ")||p.stock.includes("left")?"low":""}">${p.stock}</span>
+    <h1>${p.name}</h1><div class="detail-price">${money(p.price)}${p.oldPrice?` <s style="font-size:18px;color:#999">${money(p.oldPrice)}</s>`:""}</div>
+    <p>${p.description}</p><div class="detail-actions"><div class="quantity"><button id="minus" type="button">−</button><span id="qty">1</span><button id="plus" type="button">+</button></div><button class="primary-button" id="detailAdd" type="button">Add to Cart</button></div>
+    <div class="info-box"><div><span>Delivery</span><b>Instant Email</b></div><div><span>Platform</span><b>Minecraft Java</b></div><div><span>Category</span><b>${p.category}</b></div></div></div></section>`;
+  let q=1;document.query("#qty").textContent=q;
+  document.query("#minus").onclick=()=>{q=Math.max(1,q-1);document.query("#qty").textContent=q};
+  document.query("#plus").onclick=()=>{q++;document.query("#qty").textContent=q};
+  document.query("#detailAdd").onclick=()=>{for(let i=0;i<q;i++)addToCart(p.id)};
+}
+
+function cartPage(){
+  if(location.pathname!=="/checkout" && cart.length===0){app.innerHTML=`<section class="cart empty"><h2>Your cart is empty</h2><p>Explore the collection and find your next cape.</p><a class="primary-button" href="/shop" data-link style="margin-top:20px">Shop Capes</a></section>`;return;}
+  const items=cart.map(i=>({ ...i,p:products.find(p=>p.id===i.id)})).filter(i=>i.p);
+  const subtotal=items.reduce((s,i)=>s+i.p.price*i.qty,0);
+  app.innerHTML=`<section class="cart"><h1>Your Cart</h1><div class="cart-layout"><div>${items.map(i=>`<div class="cart-item"><div class="cart-thumb">${capeHtml(i.p)}</div><div><h3>${i.p.name}</h3><strong>${money(i.p.price)}</strong></div><div><div class="quantity"><button data-dec="${i.id}">−</button><span>${i.qty}</span><button data-inc="${i.id}">+</button></div><button class="remove" data-remove="${i.id}" style="margin-top:10px">Remove</button></div></div>`).join("")}</div>
+    <aside class="summary"><h3>Order Summary</h3><div class="summary-row"><span>Subtotal</span><b>${money(subtotal)}</b></div><div class="summary-row"><span>Delivery</span><b>Free</b></div><div class="summary-row total"><span>Total</span><span>${money(subtotal)}</span></div><a class="primary-button" href="/checkout" data-link>Proceed to Checkout</a></aside></div></section>`;
+  document.queryAll("[data-inc]").forEach(b=>b.onclick=()=>{const i=cart.find(x=>x.id===b.dataset.inc);i.qty++;saveCart();cartPage()});
+  document.queryAll("[data-dec]").forEach(b=>b.onclick=()=>{const i=cart.find(x=>x.id===b.dataset.dec);i.qty--;if(i.qty<1)cart=cart.filter(x=>x.id!==i.id);saveCart();cartPage()});
+  document.queryAll("[data-remove]").forEach(b=>b.onclick=()=>{cart=cart.filter(x=>x.id!==b.dataset.remove);saveCart();cartPage()});
+}
+
+function checkout(){
+  if(!cart.length){navigate("/shop");return;}
+  const subtotal=cart.reduce((s,i)=>{const p=products.find(p=>p.id===i.id);return s+(p?p.price*i.qty:0)},0);
+  app.innerHTML=`<section class="checkout"><h1>Mock Checkout</h1><div class="checkout-panel"><p>This demo checkout does not collect real payment or customer information.</p><div class="checkout-grid"><input placeholder="First name"><input placeholder="Last name"><input class="full" placeholder="Email address"></div><div class="checkout-note">Payment: Demo mode — no charge will be made.</div><div class="summary-row total"><span>Total</span><span>${money(subtotal)}</span></div><button class="primary-button" id="placeOrder" style="width:100%;margin-top:16px">Place Demo Order</button></div></section>`;
+  document.query("#placeOrder").onclick=()=>{cart=[];saveCart();app.innerHTML=`<section class="success"><h1>Demo order complete</h1><p>Your mock order has been created successfully.</p><a class="primary-button" href="/" data-link>Return Home</a></section>`;headerLinks()};
+}
+
+function faq(){
+  app.innerHTML=`<section class="content-page"><h1>Frequently Asked Questions</h1>
+  ${[
+    ["How are cape codes delivered?","Demo orders would deliver digital codes by email after payment confirmation."],
+    ["Which Minecraft edition is supported?","These showcase items are intended for Minecraft: Java Edition."],
+    ["Can I return a digital code?","Digital code sales are typically final; replacements may be offered if a verified code is unusable."],
+    ["Are the products affiliated with Mojang?","No. This is an independent demonstration storefront and is not affiliated with Mojang or Microsoft."]
+  ].map((x,i)=>`<div class="faq-item ${i===0?"open":""}"><button class="faq-question">${x[0]}<span>+</span></button><div class="faq-answer">${x[1]}</div></div>`).join("")}</section>`;
+  document.queryAll(".faq-question").forEach(b=>b.onclick=()=>b.parentElement.classList.toggle("open"));
+}
+
+function about(){
+  app.innerHTML=`<section class="content-page"><h1>About Us</h1><p>This demonstration is inspired by the publicly visible design of Minecraft cape marketplaces. It provides a transparent, non-commercial example built with original code and simple generated visuals.</p><div class="stat-grid"><div class="stat"><strong>2024</strong><span>Inspired launch year</span></div><div class="stat"><strong>Verified</strong><span>Code-first concept</span></div><div class="stat"><strong>Digital</strong><span>Instant delivery mockup</span></div></div><h2>Our Approach</h2><p>We prioritize clear product information, accurate availability states, and a simple path from discovery to checkout. No real sales or payments occur on this demo.</p></section>`;
+}
+function reviews(){
+  app.innerHTML=`<section class="content-page"><h1>Customer Reviews</h1><p>Illustrative review samples for the storefront experience.</p><div class="reviews-preview">${[
+    ["Excellent interface and a clear product description.","NorthStar"],
+    ["The search and cart worked perfectly.","PixelFox"],
+    ["Loved the lightweight, clean layout.","CraftBee"]
+  ].map(x=>`<div class="review-card"><div class="stars">★★★★★</div><p>${x[0]}</p><strong>${x[1]}</strong></div>`).join("")}</div></section>`;
+}
+function trust(){
+  app.innerHTML=`<section class="content-page"><h1>Trust Center</h1><p>Transparency is central to every digital marketplace experience.</p><div class="stat-grid"><div class="stat"><strong>100%</strong><span>Verified demo listings</span></div><div class="stat"><strong>Secure</strong><span>Local cart storage</span></div><div class="stat"><strong>No fees</strong><span>Mock checkout only</span></div></div><h2>Independent Storefront</h2><p>This project does not process payments, sell real codes, or collect private customer information.</p></section>`;
+}
+function contact(){
+  app.innerHTML=`<section class="content-page"><h1>Contact</h1><p>This is a demo. Use the sample form below to preview the support experience.</p><div class="checkout-panel"><div class="checkout-grid"><input placeholder="Name"><input placeholder="Email"><textarea class="full" placeholder="How can we help?" style="height:150px;border:1px solid #ddd;border-radius:10px;padding:14px"></textarea></div><button class="primary-button" id="demoMessage" style="margin-top:16px">Send Demo Message</button></div></section>`;
+  document.query("#demoMessage").onclick=()=>toast("Demo message sent");
+}
+function policy(title,copy){
+  app.innerHTML=`<section class="content-page"><h1>${title}</h1>${copy.map(t=>`<p>${t}</p>`).join("")}</section>`;
+}
+
+function render(){
+  const path=location.pathname.replace(/\/+$/,"")||"/";
+  const addHandlers=()=>{headerLinks();updateCartCount();document.queryAll("[data-add]").forEach(b=>b.onclick=()=>addToCart(b.dataset.add));};
+  if(path==="/" ) home();
+  else if(path==="/shop") shop();
+  else if(path.startsWith("/shop/")) detail(path.split("/")[2]);
+  else if(path==="/cart") cartPage();
+  else if(path==="/checkout") checkout();
+  else if(path==="/faq") faq();
+  else if(path==="/about") about();
+  else if(path==="/reviews") reviews();
+  else if(path==="/trust") trust();
+  else if(path==="/contact") contact();
+  else if(path==="/privacy") policy("Privacy Policy",["This demo stores cart selections only in your browser’s local storage.","No payment details or customer information are transmitted or collected.","External integrations are not used for checkout."]);
+  else if(path==="/terms") policy("Terms of Service",["This website is an original non-commercial demonstration inspired by publicly visible marketplace design.","All products and prices are sample data. No real Minecraft cape codes are sold.","The demo is not affiliated with Mojang Studios or Microsoft."]);
+  else if(path==="/refunds") policy("Delivery & Refund Policy",["Mock orders receive no real digital delivery.","No payment is taken and no refund is applicable.","A production store would provide replacement or refund terms for unusable verified codes."]);
+  else policy("Page Not Found",["The page you requested could not be found.","Return to the storefront to continue browsing."]);
+  renderFooter();addHandlers();
+}
+
+render();
